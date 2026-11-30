@@ -246,6 +246,8 @@ select.sel{height:28px;padding:2px 6px;font-size:13px}
 .statusrow .lnk{white-space:nowrap;font-size:12px}
 .filters.folded .filters-in,.filters.folded .epocas{display:none}
 .filters.folded .statusrow{padding-top:5px}
+.filters:not(.folded){position:static}
+#btnFold{font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 12px}
 
 /* Mapa e colheita */
 .mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
@@ -1153,7 +1155,7 @@ function renderStatus(n){
   F.tal.forEach(v=>tags.push(['tal:'+v,'Talhão '+v]));
   F.vr.forEach(v=>tags.push(['var:'+v,v]));
   if(F.rain!=='all')tags.push(['rain',F.rain==='dry'?'Dias secos':`Chuva ≥ ${F.rmin} mm`]);
-  $('#status').innerHTML=`<span><b>${n}</b> registros de plantio</span>`+(tags.length?tags.map(([k,t])=>`<span class="tag">${esc(t)}<button data-k="${esc(k)}" aria-label="Remover filtro ${esc(t)}">×</button></span>`).join(''):'<span class="help">Sem filtros ativos. Use os campos acima; clicar nos gráficos também filtra.</span>');
+  $('#status').innerHTML=`<span><b>${n}</b> registros de plantio</span>`+(tags.length?tags.map(([k,t])=>`<span class="tag">${esc(t)}<button data-k="${esc(k)}" aria-label="Remover filtro ${esc(t)}">×</button></span>`).join(''):'<span class="help">Sem filtros ativos. Use o botão Filtros; clicar nos gráficos também filtra.</span>');
   $('#btnBack').hidden=!FHIST.length;
   $('#status').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;FHIST.push(snapF());
     if(k==='per'){F.ini=M.dMin;F.fim=M.dMax;}else if(k==='cult'){F.cult=new Set(M.culturas);}else if(k==='rain'){F.rain='all';}
@@ -2430,9 +2432,9 @@ $('#pdfGo').onclick=()=>{const sel={s:[...$$('#pdfSecs input:checked')].map(i=>i
   if(!sel.s.length&&!sel.m.length){toast('Marque pelo menos uma página ou um mapa.');return;}
   store.set('plantio-pdfsel',JSON.stringify(sel));$('#pdfDlg').hidden=true;exportPdf(sel);};
 $('#btnMapPdf').onclick=()=>exportMapPdf();$('#btnMapKml').onclick=()=>exportKml(CARD||null);
-function setFold(on){$('#filterBar').classList.toggle('folded',on);$('#btnFold').textContent=on?'Mostrar filtros':'Ocultar filtros';$('#btnFold').setAttribute('aria-expanded',on?'false':'true');store.set('plantio-fold',on?'1':'0');}
+function setFold(on){$('#filterBar').classList.toggle('folded',on);$('#btnFold').textContent=on?'☰ Filtros':'Fechar filtros';$('#btnFold').setAttribute('aria-expanded',on?'false':'true');store.set('plantio-fold',on?'1':'0');}
 $('#btnFold').onclick=()=>setFold(!$('#filterBar').classList.contains('folded'));
-setFold(store.get('plantio-fold')==='1');
+setFold(store.get('plantio-fold')!=='0');
 const icTema=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;const u=$('#icTema');if(u)u.setAttribute('href',dark?'#i-sun':'#i-moon');};
 $('#btnTheme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark';store.set('plantio-theme',r.dataset.theme);try{localStorage.setItem('nadiana.tema',r.dataset.theme);}catch(e){}icTema();themeChart();render();};
 $('#btnCsv').onclick=()=>{
@@ -3116,7 +3118,7 @@ if(saved&&saved._pv!==PARSE_V)saved=null; // leitura antiga: usa os dados embuti
 {const bin=atob(SIMXLSX),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  const db=parseWorkbook(XLSX.read(u,{type:'array',cellDates:true}),'Plantio Soja 26-27 (colheita simulada, estimativa real).xlsx');load(db);}
 const primeira=false;
-setTimeout(()=>{driveStatus('warn','PAINEL DE TESTE: colheita com números inventados, só para ver o funcionamento. Nada aqui altera o painel oficial.');const t=$$('.tab').find(x=>x.dataset.view==='clima');if(t)t.click();},300);
+setTimeout(()=>{driveStatus('warn','PAINEL DE TESTE: colheita com números inventados, só para ver o funcionamento. Nada aqui altera o painel oficial.');const t=$$('.tab').find(x=>x.dataset.view==='colheita');if(t)t.click();},300);
 document.addEventListener('DOMContentLoaded',()=>{
   icTema();
   const topo=$('#topo');if(topo&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--alto-topo',topo.offsetHeight+'px')).observe(topo);
