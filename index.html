@@ -380,6 +380,13 @@ body{font-size:15px;line-height:1.45}
 .nd-topo .app p{max-width:100%}
 .safra{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);border-radius:var(--radius-pill);padding:2px 10px;font:600 13px var(--font-body);color:var(--ink);white-space:nowrap}
 .safra i{width:7px;height:7px;border-radius:50%;background:var(--nadiana-verde)}
+/* seletor de cultura do cabeçalho: muda o painel inteiro */
+.nd-seg.cultsel{display:inline-flex;margin:6px 0 2px;width:auto}
+.nd-seg.cultsel button{flex:none;min-height:32px;padding:0 14px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.nd-seg.cultsel button i{width:8px;height:8px;border-radius:50%;flex:none}
+.cultsel button[aria-pressed="false"] i{opacity:.55}
+body[data-cult="Milho"] .so-soja{display:none!important}
+@media (max-width:719px){.nd-topo .app{min-width:0;flex:1 1 auto}.nd-seg.cultsel{margin:4px 0 0;max-width:100%}.nd-seg.cultsel button{min-height:30px;padding:0 9px;font-size:13px;gap:4px}.nd-seg.cultsel button i{display:none}}
 .drive{display:flex!important;align-items:center;gap:6px}
 .drive[hidden]{display:none!important}
 .drive .ddot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
@@ -441,6 +448,7 @@ body{font-size:15px;line-height:1.45}
     <img class="nd-simbolo" src="https://fabianodsf12-beep.github.io/nadiana-design/v1/logos/nadiana-simbolo.svg" alt="Nadiana">
     <div class="app">
       <h1><span class="tit-longo">Acompanhamento de plantio</span><span class="tit-curto">Plantio</span> <span class="safra"><i></i><span id="safraName">—</span></span></h1>
+      <div class="nd-seg desliza cultsel" id="segCultura" role="group" aria-label="Cultura mostrada no painel"><button type="button" data-c="Soja" aria-pressed="true"><i style="background:var(--c-soja)"></i>Soja</button><button type="button" data-c="Milho" aria-pressed="false"><i style="background:var(--c-milho)"></i>Milho</button><button type="button" data-c="Todas" aria-pressed="false">Todas</button></div>
       <p class="sub" id="srcLine">Fazenda Reata e unidades</p>
       <p class="drive" id="driveLine" hidden><span class="ddot" id="driveDot"></span><span id="driveTxt"></span></p>
     </div>
@@ -653,8 +661,8 @@ body{font-size:15px;line-height:1.45}
       </div>
       <i class="mapslot" data-v="colheita" hidden></i>
       <div class="card s12">
-        <div class="hd"><h2>Previsão de colheita e janelas de segunda safra</h2><p id="janTxt"></p></div>
-        <div class="janbar">
+        <div class="hd"><h2 id="janTit">Previsão de colheita e janelas de segunda safra</h2><p id="janTxt"></p></div>
+        <div class="janbar so-soja">
           <div class="fg"><label for="janMilho">Milho safrinha: colheita até</label><input type="date" id="janMilho"></div>
           <div class="fg"><label for="janGer">Gergelim: colheita até</label><input type="date" id="janGer"></div>
         </div>
@@ -663,7 +671,7 @@ body{font-size:15px;line-height:1.45}
         <div class="cv h300"><canvas id="chHarv"></canvas><div class="empty" id="eHarv">Sem plantio com ciclo cadastrado nos filtros atuais.</div></div>
       </div>
 
-      <div class="card s12">
+      <div class="card s12 so-soja">
         <div class="hd"><h2>Talhões por janela</h2><p id="harvCount"></p>
           <div class="tools"><div class="seg" id="segJan"><button class="on" data-m="jan">Milho + gergelim</button><button data-m="milho">Milho safrinha</button><button data-m="gergelim">Gergelim</button><button data-m="all">Todos</button></div></div></div>
         <div class="tw"><table id="tbHarv"></table></div>
@@ -875,7 +883,8 @@ function buildModel(db){
     const by=new Map();rs.forEach(r=>by.set(r.v,(by.get(r.v)||0)+r.a));const src=[...by.entries()].sort((a,b)=>b[1]-a[1])[0],fr=Math.min(1,x.a/src[1]);x.de=src[0];
     rs.filter(r=>r.v===src[0]).forEach(r=>{const a=r.a*fr;r.a-=a;rec.push({...r,v:x.v,a,rep:x.d,de:src[0]});});});
   const plano=new Map();(db.plano||[]).forEach(p=>{const k=norm(p.tl);if(!p.c&&!p.v&&!p.ini)return;if(!plano.has(k))plano.set(k,[]);plano.get(k).push(p);});
-  const dates=[...rec.map(r=>r.d),...rain.keys()].sort();
+  let dates=[...rec.map(r=>r.d),...rain.keys()].sort();
+  if(db._cult==='Milho'&&rec.length){const d0=addDays(rec.map(r=>r.d).sort()[0],-7);dates=dates.filter(d=>d>=d0);}
   const culturas=[...new Set([...rec.map(r=>r.c)])];
   const ord=['MILHO','SOJA','FEIJ','PASTO','MIX'];
   culturas.sort((a,b)=>{const ia=ord.findIndex(o=>norm(a).startsWith(o)),ib=ord.findIndex(o=>norm(b).startsWith(o));return (ia<0?9:ia)-(ib<0?9:ib)||a.localeCompare(b);});
@@ -1070,7 +1079,8 @@ function renderPlantio(){renderRep();
   const byVv=sumBy(R,r=>r.v);
   const pk=oneC?[...byVv.keys()].sort((a,b)=>byVv.get(b)-byVv.get(a)):cults;
   const pv=oneC?pk.map(v=>byVv.get(v)):cults.map(c=>byC.get(c));
-  const pc=oneC?pk.map((v,i)=>pk.length===1?cultColor(cults[0]||''):PAL[i%PAL.length]):cults.map(cultColor);
+  const vpM=CULT==='Milho'?varPalette():null;
+  const pc=oneC?pk.map((v,i)=>pk.length===1?cultColor(cults[0]||''):vpM?(vpM.get(v)||MPAL[i%MPAL.length]):PAL[i%PAL.length]):cults.map(cultColor);
   $('#tCult').textContent=oneC?`Variedade${cults[0]?' ('+cults[0]+')':''}`:'Cultura';
   mk('chCult',{type:'doughnut',data:{labels:pk,datasets:[{data:pv,backgroundColor:pc,borderColor:cssv('--surface'),borderWidth:2}]},
     options:{cutout:'58%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.label}: ${nf1.format(c.parsed)} ha (${nf1.format(c.parsed/tot*100)}%)`}}},
@@ -1707,9 +1717,14 @@ function sparkAgua(ser,days){const s=ser.slice(-days),w=220,h=46,n=s.length;if(n
   const pts=s.map((v,i)=>`${(i/(n-1)*w).toFixed(1)},${(h-Math.min(1,v)*h).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;margin-top:4px"><rect x="0" y="0" width="${w}" height="${h*.2}" fill="#1C5E9E" opacity=".08"/><rect x="0" y="${h*.5}" width="${w}" height="${h*.5}" fill="#D4454C" opacity=".07"/><line x1="0" x2="${w}" y1="${h/2}" y2="${h/2}" stroke="#E0A100" stroke-dasharray="3 3" stroke-width="1"/><polyline points="${pts}" fill="none" stroke="#1C5E9E" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>`;}
 const VPAL=[...PAL,'#F28E2B','#17BECF','#BCBD22','#FF9DA7','#4B3B8F','#A3D977']; // variedades: 16 cores, para não repetir cor com mais de 10 materiais
-function varPalette(){const ar=new Map();M.rec.forEach(r=>{if(r.a>0)ar.set(r.v,(ar.get(r.v)||0)+r.a);});const vs=[...ar.keys()].sort(),m=new Map(),used=new Set();let x=PAL.length;
+// milho: paleta própria em tons de amarelo, laranja e marrom, para os híbridos não se confundirem com as variedades de soja
+const MPAL=['#F2C14E','#D9822B','#8C5A2B','#F4A259','#B5651D','#E9D985','#C44536','#6B4226','#FFB703','#A47148'];
+function varPalette(){const ar=new Map(),mi=new Set();M.rec.forEach(r=>{if(r.a>0){ar.set(r.v,(ar.get(r.v)||0)+r.a);if(cultOf(r.c)==='Milho')mi.add(r.v);}});
+  (DB.plano||[]).forEach(p=>{if(p.v&&cultOf(p.c)==='Milho'){mi.add(p.v);if(!ar.has(p.v))ar.set(p.v,0);}});
+  const vs=[...ar.keys()].filter(v=>!mi.has(v)).sort(),m=new Map(),used=new Set();let x=PAL.length;
   // cada material mantém a cor de sempre; se repetir a cor de outro, o de menos área ganha uma cor extra
-  vs.map((v,i)=>[v,i]).sort((a,b)=>ar.get(b[0])-ar.get(a[0])).forEach(([v,i])=>{let c=PAL[i%PAL.length];if(used.has(c))c=VPAL[(x++)%VPAL.length];used.add(c);m.set(v,c);});return m;}
+  vs.map((v,i)=>[v,i]).sort((a,b)=>ar.get(b[0])-ar.get(a[0])).forEach(([v,i])=>{let c=PAL[i%PAL.length];if(used.has(c))c=VPAL[(x++)%VPAL.length];used.add(c);m.set(v,c);});
+  [...mi].sort().forEach((v,i)=>m.set(v,MPAL[i%MPAL.length]));return m;}
 const READY='#C2410C'; // pronto para colher (linha do tempo)
 /* seleção: talhões destacados (mapa, gráfico de colheita ou tabela) */
 const MSEL=new Set();let selLab='',HP=null,CARD=null;
@@ -2007,8 +2022,8 @@ function renderSum(D,vp){
   $('#mapSum').innerHTML=(MSEL.size?`<div class="selchip"><span><b>${esc(selLab)}</b><br>${MSEL.size} talhão(ões) destacado(s)</span><button class="lnk" id="mselClr">Limpar</button></div>`:'')+
     `<table><thead><tr><th>${byJan?'Janela':'Variedade'}</th><th class="n">ha</th><th class="n">Talhões</th></tr></thead><tbody>`+
     [...groups.entries()].sort((a,b)=>b[1].a-a[1].a).map(([g,x])=>`<tr><td><span class="cdot" style="background:${col(g)}"></span>${esc(g)}</td><td class="n">${nf0.format(x.a)}</td><td class="n">${x.t.size}</td></tr>`).join('')+
-    `</tbody><tfoot><tr><th>Plantado</th><th class="n">${nf0.format(ap)}</th><th class="n">${D.size}</th></tr><tr><th>Área de soja</th><th class="n">${nf0.format(at)}</th><th class="n">${M.tal.size}</th></tr>${M.pasto.size?`<tr><td><span class="cdot" style="background:${PASTO_COR}"></span>Pastagem</td><td class="n">${nf0.format([...M.pasto.values()].reduce((s,t)=>s+t.a,0))}</td><td class="n">${M.pasto.size}</td></tr>`:''}</tfoot></table>`+
-    `<p class="help" style="margin:10px 0 0">${mapMode==='var'||mapMode==='jan'?'Cor mais forte = maior % do talhão plantado; talhão em branco = sem plantio. ':''}${M.pasto.size?'Pastagem (listrado) fica fora da área de soja. ':''}Clique num talhão para ver a ficha completa.</p>`;
+    `</tbody><tfoot><tr><th>Plantado</th><th class="n">${nf0.format(ap)}</th><th class="n">${D.size}</th></tr><tr><th>${CULT==='Todas'?'Área (soja + milho)':'Área de '+CULT.toLowerCase()}</th><th class="n">${nf0.format(at)}</th><th class="n">${M.tal.size}</th></tr>${M.pasto.size?`<tr><td><span class="cdot" style="background:${PASTO_COR}"></span>Pastagem</td><td class="n">${nf0.format([...M.pasto.values()].reduce((s,t)=>s+t.a,0))}</td><td class="n">${M.pasto.size}</td></tr>`:''}</tfoot></table>`+
+    `<p class="help" style="margin:10px 0 0">${mapMode==='var'||mapMode==='jan'?'Cor mais forte = maior % do talhão plantado; talhão em branco = sem plantio. ':''}${M.pasto.size?'Pastagem (listrado) fica fora da área plantada. ':''}Clique num talhão para ver a ficha completa.</p>`;
   const mc=$('#mselClr');if(mc)mc.onclick=()=>{clearSel();renderMapa();};
 }
 let KMLON=true;try{KMLON=store.get('plantio-kml2')!=='0';}catch(e){}
@@ -2117,36 +2132,38 @@ function renderMapa(){
   const talJ=j=>new Set(rows.filter(r=>r.j===j).map(r=>r.tl)).size;
   const hs=rows.flatMap(r=>[r.hIni,r.hFim]).filter(Boolean).sort();
   const gerIni=addDays(JAN.milhoFim,1);
-  $('#janTxt').textContent=`Colheita prevista = emergência + ciclo da cultivar (talhão sem emergência lançada: plantio + ${DAEC?DAEC.med:0} dias, a mediana dos outros). Milho safrinha: colheita prevista até ${fmtDY(JAN.milhoFim)}. Gergelim: de ${fmtDY(gerIni)} a ${fmtDY(JAN.gerFim)}.`+(CARD?` Mostrando só ${selLab.replace('Talhão ','o talhão ')}; volte ao mapa inteiro para ver tudo.`:'');
+  $('#janTxt').textContent=CULT==='Milho'?`Colheita prevista = emergência + ciclo do híbrido (aba DADOS, coluna Ciclo). Talhão sem emergência lançada: plantio + ${DAEC?DAEC.med:0} dias.`:`Colheita prevista = emergência + ciclo da cultivar (talhão sem emergência lançada: plantio + ${DAEC?DAEC.med:0} dias, a mediana dos outros). Milho safrinha: colheita prevista até ${fmtDY(JAN.milhoFim)}. Gergelim: de ${fmtDY(gerIni)} a ${fmtDY(JAN.gerFim)}.`+(CARD?` Mostrando só ${selLab.replace('Talhão ','o talhão ')}; volte ao mapa inteiro para ver tudo.`:'');
   const semA=sumJ('sem');
   $('#kpisM').innerHTML=[
+    ...(CULT==='Milho'?[['A colher',nf0.format(rows.reduce((s,r)=>s+(r.hIni?r.a:0),0)),'ha',`${new Set(rows.filter(r=>r.hIni).map(r=>r.tl)).size} talhões com previsão`]]:[]),
     ['Janela milho safrinha',nf0.format(sumJ('milho')),'ha',`${talJ('milho')} talhões, colheita até ${fmtD(JAN.milhoFim)}`,'milho'],
     ['Janela gergelim',nf0.format(sumJ('gergelim')),'ha',`${talJ('gergelim')} talhões, ${fmtD(gerIni)} a ${fmtD(JAN.gerFim)}`,'gergelim'],
     ['Após as janelas',nf0.format(sumJ('fora')),'ha',`colheita depois de ${fmtD(JAN.gerFim)}`,'fora'],
     ['Primeira colheita',hs.length?fmtD(hs[0]):'—','',hs.length?fmtDY(hs[0]):'sem previsão'],
     ['Última colheita',hs.length?fmtD(hs[hs.length-1]):'—','',hs.length?fmtDY(hs[hs.length-1]):'sem previsão'],
     ['Sem ciclo',nf0.format(semA),'ha',semA?'cadastre o ciclo da cultivar':'todas as cultivares com ciclo']
-  ].map(([k,v,u,d,j])=>`<div class="kpi"><div class="k">${j?`<span class="cdot" style="background:${JANCOL[j]}"></span>`:''}${k}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
+  ].filter(x=>CULT!=='Milho'||!x[4]).map(([k,v,u,d,j])=>`<div class="kpi"><div class="k">${j?`<span class="cdot" style="background:${JANCOL[j]}"></span>`:''}${k}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
   // gráfico de colheita prevista, por dia ou por semana
   const rs=R.filter(r=>r.a>0).map(r=>({h:harvestOf(r),a:r.a,k:r.k})).filter(x=>x.h);
   if(rs.length){
     const hMin=rs.reduce((m,x)=>x.h<m?x.h:m,rs[0].h),hMax=rs.reduce((m,x)=>x.h>m?x.h:m,rs[0].h);
-    const a0=harvMode==='d'?addDays(hMin,-2):[hMin,addDays(JAN.milhoFim,-14)].sort()[0],b0=harvMode==='d'?addDays(hMax,2):[hMax,addDays(JAN.gerFim,7)].sort().pop();
+    const MI=CULT==='Milho',JS=MI?['fora']:['milho','gergelim','fora'],jc=j=>MI?cultColor('Milho'):JANCOL[j],jl=j=>MI?'Milho a colher':JANLAB[j];
+    const a0=harvMode==='d'?addDays(hMin,-2):MI?addDays(hMin,-7):[hMin,addDays(JAN.milhoFim,-14)].sort()[0],b0=harvMode==='d'?addDays(hMax,2):MI?addDays(hMax,7):[hMax,addDays(JAN.gerFim,7)].sort().pop();
     const days=dateRange(a0,b0);
     const bins=harvMode==='d'?days.map(d=>({lab:fmtD(d),a:d,b:d,days:[d]})):weeks(days).map(w=>({lab:'sem. '+fmtD(w.k<a0?a0:w.k),a:w.days[0],b:w.days[w.days.length-1],days:w.days}));
     const idx=new Map();bins.forEach((w,i)=>w.days.forEach(d=>idx.set(d,i)));
     const by={milho:bins.map(()=>0),gergelim:bins.map(()=>0),fora:bins.map(()=>0)};
-    rs.forEach(x=>{const j=janela(x.h);if(by[j]&&idx.has(x.h))by[j][idx.get(x.h)]+=x.a;});
+    rs.forEach(x=>{const j=MI?'fora':janela(x.h);if(by[j]&&idx.has(x.h))by[j][idx.get(x.h)]+=x.a;});
     const selI=HP?bins.findIndex(w=>w.a===HP.a&&w.b===HP.b):-1;
-    const mi=idx.get(JAN.milhoFim),gi=idx.get(JAN.gerFim);
-    mk('chHarv',{type:'bar',data:{labels:bins.map(w=>w.lab),datasets:['milho','gergelim','fora'].map(j=>({label:JANLAB[j],data:by[j],backgroundColor:bins.map((w,i)=>selI<0||i===selI?JANCOL[j]:JANCOL[j]+'40'),stack:'h',borderRadius:2,maxBarThickness:harvMode==='d'?14:30}))},
+    const mi=MI?null:idx.get(JAN.milhoFim),gi=MI?null:idx.get(JAN.gerFim);
+    mk('chHarv',{type:'bar',data:{labels:bins.map(w=>w.lab),datasets:JS.map(j=>({label:jl(j),data:by[j],backgroundColor:bins.map((w,i)=>selI<0||i===selI?jc(j):jc(j)+'40'),stack:'h',borderRadius:2,maxBarThickness:harvMode==='d'?14:30}))},
       options:{onHover:(e,els)=>{e.native&&(e.native.target.style.cursor=els.length?'pointer':'default');},
         onClick:(e,els)=>{if(!els.length)return;const i=els[0].index,w=bins[i];
           if(HP&&HP.a===w.a&&HP.b===w.b){clearSel();setTimeout(renderMapa);return;}
           clearSel();HP={a:w.a,b:w.b};rs.forEach(x=>{if(x.h>=w.a&&x.h<=w.b)MSEL.add(x.k);});
           selLab=harvMode==='d'?`Colheita em ${fmtDY(w.a)}`:`Colheita de ${fmtD(w.a)} a ${fmtD(w.b)}`;setTimeout(renderMapa);},
         scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:8}},y:{stacked:true,beginAtZero:true,title:{display:true,text:harvMode==='d'?'ha a colher no dia':'ha a colher na semana'}}},
-        plugins:{legend:{position:'bottom',labels:{generateLabels:ch=>ch.data.datasets.map((d,i)=>({text:d.label,fillStyle:JANCOL[['milho','gergelim','fora'][i]],strokeStyle:'transparent',hidden:!ch.isDatasetVisible(i),datasetIndex:i,fontColor:cssv('--ink')}))}},tooltip:{callbacks:{title:it=>{const w=bins[it[0].dataIndex];return harvMode==='d'?fmtDY(w.a):`${fmtDY(w.a)} a ${fmtDY(w.b)}`;},label:haTip,
+        plugins:{legend:{position:'bottom',labels:{generateLabels:ch=>ch.data.datasets.map((d,i)=>({text:d.label,fillStyle:jc(JS[i]),strokeStyle:'transparent',hidden:!ch.isDatasetVisible(i),datasetIndex:i,fontColor:cssv('--ink')}))}},tooltip:{callbacks:{title:it=>{const w=bins[it[0].dataIndex];return harvMode==='d'?fmtDY(w.a):`${fmtDY(w.a)} a ${fmtDY(w.b)}`;},label:haTip,
           footer:it=>{const w=bins[it[0].dataIndex];const n=new Set(rs.filter(x=>x.h>=w.a&&x.h<=w.b).map(x=>x.k)).size;return n?`${n} talhão(ões) · clique para ver no mapa`:'';}},filter:i=>i.parsed.y>0},janMarks:{m:mi,g:gi}}},
       plugins:[{id:'janMarks',afterDatasetsDraw(ch,a,o){const x=ch.scales.x,{ctx,chartArea:ca}=ch;ctx.save();ctx.setLineDash([5,4]);ctx.lineWidth=1.4;ctx.font=`600 11px ${cssv('--sans')}`;
         [[o.m,JANCOL.milho,'fim milho '+fmtD(JAN.milhoFim)],[o.g,JANCOL.gergelim,'fim gergelim '+fmtD(JAN.gerFim)]].forEach(([i,c,t])=>{if(i==null)return;const px=x.getPixelForValue(i)+(bins.length>1?(x.getPixelForValue(1)-x.getPixelForValue(0))/2:0);
@@ -2250,7 +2267,11 @@ function renderEpocas(){
 /* ================= UI sync ================= */
 let msFaz,msTal,msVar,msLVar,msLSem;
 function setupUI(){
-  $('#safraName').textContent=DB.safra||'Safra';
+  $('#safraName').textContent=DB.safra||'Safra';document.body.dataset.cult=CULT;
+  $('#janTit').textContent=CULT==='Milho'?'Previsão de colheita do milho':'Previsão de colheita e janelas de segunda safra';
+  document.querySelectorAll('#segCultura button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.c===CULT?'true':'false');b.onclick=()=>setCult(b.dataset.c);});
+  // filtro de cultura (chips) só aparece em "Todas"
+  $('#fCult').closest('.fg').hidden=CULT!=='Todas';
   $('#srcLine').textContent=DB._drive?`Dados de ${DB._file} (Google Drive)`:DB._file?`Dados de ${DB._file}`:'Fazenda Reata e unidades, Nadiana Agronegócios';
   $('#fIni').min=$('#fFim').min=M.dMin||'';$('#fIni').max=$('#fFim').max=M.dMax||'';
   $('#fCult').innerHTML=M.culturas.map(c=>`<button class="chip" style="--c:${cultColor(c)}" data-c="${esc(c)}" aria-pressed="true"><span class="dot"></span>${esc(c)}</button>`).join('');
@@ -2333,11 +2354,11 @@ function renderNow(){
     if(nx){const ks=[...new Set(rs.filter(x=>x.h===nx.h).map(x=>x.k))],t=M.tal.get(ks[0]);
       cs.push(nowCard('Próxima colheita',fmtD(nx.h),'',`${emDias(dayDiff(H,nx.h))}, ${esc(t?t.tl:ks[0])}${ks.length>1?' e mais '+(ks.length-1):''}`,{go:()=>{pickTal(ks[0]);$('#mapBox').scrollIntoView({behavior:'smooth',block:'center'});},lab:'abrir ficha',tip:'Primeiro talhão com colheita prevista a partir de hoje.'}));}
     const dm=dayDiff(H,JAN.milhoFim),dg=dayDiff(H,JAN.gerFim);
-    cs.push(nowCard('Janela do milho fecha',dm>=0?dm:'fechada',dm>=0?'dias':'',`${fmtDY(JAN.milhoFim)} · gergelim ${dg>=0?'em '+dg+' dias':'fechado'}`,{cl:'milho',tip:'Dias até a data limite de colheita para semear o milho safrinha e o gergelim. As datas podem ser ajustadas abaixo.'}));
+    if(CULT!=='Milho'){cs.push(nowCard('Janela do milho fecha',dm>=0?dm:'fechada',dm>=0?'dias':'',`${fmtDY(JAN.milhoFim)} · gergelim ${dg>=0?'em '+dg+' dias':'fechado'}`,{cl:'milho',tip:'Dias até a data limite de colheita para semear o milho safrinha e o gergelim. As datas podem ser ajustadas abaixo.'}));
     const rows=colheitaRows(M.rec),short=rows.filter(r=>(r.j==='milho'||r.j==='gergelim')&&r.folga!=null&&r.folga<10),fora=rows.filter(r=>r.j==='fora');
     const ks=new Set(short.map(r=>r.k));
     cs.push(nowCard('Folga curta na janela',ks.size,'talhões',ks.size?`menos de 10 dias de folga, ${nf0.format(short.reduce((s,r)=>s+r.a,0))} ha`:`nenhum apertado${fora.length?', '+nf0.format(fora.reduce((s,r)=>s+r.a,0))+' ha fora das janelas':''}`,
-      {go:ks.size?()=>{clearSel();ks.forEach(k=>MSEL.add(k));selLab='Folga menor que 10 dias';renderMapa();$('#mapBox').scrollIntoView({behavior:'smooth',block:'center'});}:null,lab:'ver no mapa',cl:ks.size?'warn':'ok',tip:'Talhões dentro da janela de milho ou gergelim, mas com menos de 10 dias entre a colheita prevista e o fim da janela.'}));
+      {go:ks.size?()=>{clearSel();ks.forEach(k=>MSEL.add(k));selLab='Folga menor que 10 dias';renderMapa();$('#mapBox').scrollIntoView({behavior:'smooth',block:'center'});}:null,lab:'ver no mapa',cl:ks.size?'warn':'ok',tip:'Talhões dentro da janela de milho ou gergelim, mas com menos de 10 dias entre a colheita prevista e o fim da janela.'}));}
   }
   else if(view==='sementes'){
     tit='Agora nos lotes';
@@ -2381,7 +2402,9 @@ const MAPAS={plantio:{m:['var','prog','tempo'],t:'Mapa do plantio',p:'Safra inte
   colheita:{m:['jan','colh','prod','dif'],t:'Mapa da colheita',p:'Janela pós-colheita (previsão), % colhido, produtividade e real × estimado. Clique num talhão para abrir a ficha.'},
   clima:{m:['chuva','agua'],t:'Mapa do clima',p:'Chuva entre os pluviômetros e água estimada no solo. Clique num talhão para abrir a ficha.'}};
 const MAPV={};try{Object.assign(MAPV,JSON.parse(store.get('plantio-mapv')||'{}'));}catch(e){}
-function placeMap(v){const cfg=MAPAS[v],card=$('#mapCard'),slot=document.querySelector(`.mapslot[data-v="${v}"]`);if(!cfg||!card||!slot)return false;
+function placeMap(v){const cfg0=MAPAS[v],card=$('#mapCard'),slot=document.querySelector(`.mapslot[data-v="${v}"]`);if(!cfg0||!card||!slot)return false;
+  // janela pós-colheita é da soja (quanto sobra para o milho safrinha): não aparece na visão do milho
+  const cfg={...cfg0,m:cfg0.m.filter(m=>!(CULT==='Milho'&&m==='jan')),p:CULT==='Milho'?cfg0.p.replace('Janela pós-colheita (previsão), ',''):cfg0.p};
   if(card.nextElementSibling!==slot)slot.parentNode.insertBefore(card,slot);
   if(!cfg.m.includes(mapMode)){mapMode=MAPV[v]&&cfg.m.includes(MAPV[v])?MAPV[v]:cfg.m[0];tStop&&tStop();tDate=null;vbCur=null;}
   $$('#segMap button').forEach(b=>{b.hidden=!cfg.m.includes(b.dataset.m);b.classList.toggle('on',b.dataset.m===mapMode);});
@@ -2887,7 +2910,7 @@ $('#fileIn').onchange=async e=>{
 };
 $('#btnReset').onclick=()=>{store.del('plantio-db-v2');load(ORIGINAL);toast('Dados originais restaurados.');};
 
-const PARSE_V=11; // muda quando a leitura da planilha muda: força reler o Drive
+const PARSE_V=12; // muda quando a leitura da planilha muda: força reler o Drive
 function parseWorkbook(wb,fname){
   const sheets=wb.SheetNames;
   const find=re=>sheets.find(s=>re.test(norm(s)));
@@ -2980,16 +3003,16 @@ function parseWorkbook(wb,fname){
     db.lotes.push({v,lote,d:ds(r[2]),med,ivg:num(r[28]),ivgp:num(r[29]),sem:str(r[30]),tot:num(r[31])??med[4]});}}
   // Replantio: uma linha por replantio; "Muda variedade" = SIM faz a área contar como a variedade replantada
   const sR=find(/^REPLANTIO/);const rR=aoa(sR);const hR=hdrIdx(rR,['DATA','TALHAO']);db.replantio=[];
-  if(hR>=0){const h=rR[hR];const c={d:col(h,'DATA'),t:col(h,'TURNO'),f:col(h,'FAZENDA'),tl:col(h,'TALHAO'),v:col(h,'VARIEDADE','CULTIVAR'),a:col(h,'AREA'),mo:col(h,'MOTIVO'),l:col(h,'LOTE'),sha:col(h,'SEMENTES/HA','SEMENTES','POPULACAO'),ob:col(h,'OBS'),mu:col(h,'MUDA')};const g=i=>i>=0?i:9999;
-    rR.slice(hR+1).forEach((r,i)=>{const d=ds(r[g(c.d)]),tl=str(r[g(c.tl)]);if(!d||!tl)return;db.replantio.push({d,t:str(r[g(c.t)]),f:str(r[g(c.f)]),tl,v:str(r[g(c.v)]),a:num(r[g(c.a)])||0,mo:str(r[g(c.mo)]),lote:str(r[g(c.l)]),sha:num(r[g(c.sha)]),obs:str(r[g(c.ob)]),muda:/^S/i.test(String(r[g(c.mu)]||'').trim()),lin:hR+i+2});});}
+  if(hR>=0){const h=rR[hR];const c={d:col(h,'DATA'),t:col(h,'TURNO'),f:col(h,'FAZENDA'),tl:col(h,'TALHAO'),v:col(h,'VARIEDADE','CULTIVAR'),a:col(h,'AREA'),mo:col(h,'MOTIVO'),l:col(h,'LOTE'),sha:col(h,'SEMENTES/HA','SEMENTES','POPULACAO'),ob:col(h,'OBS'),mu:col(h,'MUDA'),c:col(h,'CULTURA')};const g=i=>i>=0?i:9999;
+    rR.slice(hR+1).forEach((r,i)=>{const d=ds(r[g(c.d)]),tl=str(r[g(c.tl)]);if(!d||!tl)return;db.replantio.push({d,t:str(r[g(c.t)]),f:str(r[g(c.f)]),tl,v:str(r[g(c.v)]),a:num(r[g(c.a)])||0,mo:str(r[g(c.mo)]),lote:str(r[g(c.l)]),sha:num(r[g(c.sha)]),obs:str(r[g(c.ob)]),c:str(r[g(c.c)]),muda:/^S/i.test(String(r[g(c.mu)]||'').trim()),lin:hR+i+2});});}
   // Colheita: aba "Diário de colheita" (área colhida por dia) + aba "Colheita" (pesos e classificação por talhão e variedade)
   const sDC=find(/^DIARIO.*COLHEITA/)||find(/^COLHEITA.*DIARI/);const rDC=aoa(sDC);const hDC=hdrIdx(rDC,['DATA','TALHAO']);db.colh=[];
   if(hDC>=0){const h=rDC[hDC];const c={d:col(h,'DATA'),c:col(h,'CULTURA'),v:col(h,'VARIEDADE','CULTIVAR','HIBRIDO'),f:col(h,'FAZENDA'),tl:col(h,'TALHAO'),a:col(h,'AREA')};const g=i=>i>=0?i:9999;
     rDC.slice(hDC+1).forEach((r,i)=>{const d=ds(r[g(c.d)]),tl=str(r[g(c.tl)]),a=num(r[g(c.a)]);if(!d||!tl||!(a>0))return;db.colh.push({d,c:str(r[g(c.c)]),v:str(r[g(c.v)]),f:str(r[g(c.f)]),tl,a,lin:hDC+i+2});});}
   const sCR=sheets.find(x=>/^COLHEITA/.test(norm(x))&&!/DIARI/.test(norm(x)));const rCR=aoa(sCR);const hCR=hdrIdx(rCR,['TALHO','BRUTO']);db.colhRes=[];
-  if(hCR>=0){const h=rCR[hCR];const c={tl:col(h,'TALHOES','TALHAO'),v:col(h,'VARIEDADE','CULTIVAR'),ds:col(h,'DESSECACAO','DESSECA'),dc:col(h,'COLHEITA','DATA'),b:col(h,'BRUTO'),de:col(h,'DESCONTO'),l:col(h,'LIQUIDO'),s:col(h,'SACOS','SACAS'),u:col(h,'UMIDADE'),im:col(h,'IMPUREZA'),av:col(h,'AVARIADO'),ar:col(h,'ARDIDO','ADIRDO')};const g=i=>i>=0?i:9999;
+  if(hCR>=0){const h=rCR[hCR];const c={tl:col(h,'TALHOES','TALHAO'),c:col(h,'CULTURA'),v:col(h,'VARIEDADE','CULTIVAR'),ds:col(h,'DESSECACAO','DESSECA'),dc:col(h,'COLHEITA','DATA'),b:col(h,'BRUTO'),de:col(h,'DESCONTO'),l:col(h,'LIQUIDO'),s:col(h,'SACOS','SACAS'),u:col(h,'UMIDADE'),im:col(h,'IMPUREZA'),av:col(h,'AVARIADO'),ar:col(h,'ARDIDO','ADIRDO')};const g=i=>i>=0?i:9999;
     rCR.slice(hCR+1).forEach(r=>{const tl=str(r[g(c.tl)]),b=num(r[g(c.b)]);if(!tl||!(b>0))return;const de=num(r[g(c.de)])||0,l=num(r[g(c.l)])||(b-de);
-      db.colhRes.push({tl,v:str(r[g(c.v)]),des:ds(r[g(c.ds)]),dc:ds(r[g(c.dc)]),b,de,l,s:num(r[g(c.s)])||l/60,u:num(r[g(c.u)]),im:num(r[g(c.im)]),av:num(r[g(c.av)]),ar:num(r[g(c.ar)])});});}
+      db.colhRes.push({tl,c:str(r[g(c.c)]),v:str(r[g(c.v)]),des:ds(r[g(c.ds)]),dc:ds(r[g(c.dc)]),b,de,l,s:num(r[g(c.s)])||l/60,u:num(r[g(c.u)]),im:num(r[g(c.im)]),av:num(r[g(c.av)]),ar:num(r[g(c.ar)])});});}
   return db;
 }
 
@@ -2997,12 +3020,35 @@ function parseWorkbook(wb,fname){
 const VARGEO0=VARGEO.slice();
 /* áreas de replantio que mudam a variedade entram como áreas por variedade no mapa e no KML */
 function repVarGeo(){const out=[];(M.rep||[]).filter(r=>r.muda&&!r.same).forEach(r=>{(typeof REPGEO!=='undefined'?REPGEO:[]).filter(g=>norm(g.tl)===r.k).forEach(g=>out.push({tl:g.tl,v:r.v,nome:g.tl+' - '+r.v+' (replantio)',ha:g.ha,dentro:g.ha,fora:0,bruto:g.ha,pl:r.a,rep:r.d,c:g.c}));});return out;}
-function load(db){
-  DB=db;M=buildModel(DB);VARGEO.splice(0,VARGEO.length,...VARGEO0,...repVarGeo());resetFilters();
+/* cultura ativa (Soja / Milho / Todas): a planilha é uma só, separada pela coluna Cultura (vazio = Soja).
+   O painel inteiro (mapa, totais, gráficos, colheita, sementes, KML) usa só as linhas da cultura escolhida; chuva e clima não mudam. */
+let RAW=null,CULT=['Soja','Milho','Todas'].includes(store.get('plantio-cult'))?store.get('plantio-cult'):'Soja';
+const cultOf=c=>{const n=norm(c);if(!n||n.startsWith('SOJA'))return 'Soja';if(n.startsWith('MILHO')&&!n.includes('MILHETO'))return 'Milho';return String(c).trim();};
+function cultView(db){
+  const keys=x=>norm(x.tl),cs=new Map();
+  [...(db.plano||[]).filter(p=>p.c||p.v||p.ini),...(db.plantio||[])].forEach(x=>{if(!x.tl)return;const k=keys(x);if(!cs.has(k))cs.set(k,new Set());cs.get(k).add(cultOf(x.c));});
+  const safraNome=c=>String(db.safra||'Safra').replace(/^(soja|milho)\s*/i,'').replace(/^safra\s*/i,'')||'';
+  if(CULT==='Todas'){
+    // área base de cada talhão conta uma vez por cultura (soja + milho safrinha na mesma área = 2x), para o % plantado não passar de 100
+    return {...db,safra:'Safra '+safraNome(),_cult:'Todas',talhoes:(db.talhoes||[]).map(t=>{const n=(cs.get(norm(t.tl))||new Set()).size;return n>1?{...t,a:t.a*n,a1:t.a}:t;})};}
+  const ok=x=>cultOf(x.c)===CULT;
+  const ent=(db.entradas||[]).filter(ok),loteC=new Map((db.entradas||[]).map(e=>[norm(e.lote),cultOf(e.c)]));
+  const varC=new Map();[...(db.plano||[]),...(db.plantio||[]),...(db.entradas||[])].forEach(x=>{if(x.v&&x.c)varC.set(norm(x.v),cultOf(x.c));});
+  const plantio=(db.plantio||[]).filter(ok),plano=(db.plano||[]).filter(p=>(p.c||p.v||p.ini)&&ok(p));
+  // milho: só os talhões com milho planejado ou plantado (quando já houver algum)
+  const tem=new Set([...plano,...plantio].map(keys));
+  const talhoes=CULT==='Soja'||!tem.size?db.talhoes:(db.talhoes||[]).filter(t=>tem.has(norm(t.tl))||isPasto(t));
+  return {...db,safra:CULT+' '+safraNome(),_cult:CULT,talhoes,plantio,plano,replantio:(db.replantio||[]).filter(ok),colh:(db.colh||[]).filter(ok),colhRes:(db.colhRes||[]).filter(ok),entradas:ent,
+    lotes:(db.lotes||[]).filter(l=>(loteC.get(norm(l.lote))||varC.get(norm(l.v))||'Soja')===CULT),
+    cultivares:(db.cultivares||[]).filter(c=>(varC.get(norm(c.v))||'Soja')===CULT||!varC.has(norm(c.v)))};
+}
+function setCult(c){if(c===CULT)return;CULT=c;store.set('plantio-cult',c);clearSel();load(RAW,true);try{if(placeMap(view))renderMapa();}catch(e){}toast(c==='Todas'?'Mostrando soja e milho juntos':'Mostrando só '+c.toLowerCase());}
+function load(db,troca){
+  RAW=db;DB=cultView(db);M=buildModel(DB);VARGEO.splice(0,VARGEO.length,...(CULT==='Milho'?[]:VARGEO0),...repVarGeo());resetFilters();
   if(!M.dMin){F.ini=F.fim='';}
   L.vr.clear();L.sem.clear();varMode=null;
   ['#tbReg','#tbTal','#tbLot','#tbDb','#tbConf'].forEach(s=>$(s)._st=null);
-  $('#btnReset').hidden=DB===ORIGINAL||!!DB._drive;
+  $('#btnReset').hidden=RAW===ORIGINAL||!!RAW._drive;
   setupUI();syncUI();render();
   aberturaFim();
 }
