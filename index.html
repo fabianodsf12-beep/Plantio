@@ -1846,7 +1846,7 @@ function renderMap(){
   let chImg='',chPts='';
   if(AGR)chImg=`<clipPath id="chClip">${MAP.feats.map(f=>`<path d="${f.d}"/>`).join('')}</clipPath><image href="${AGR.url}" x="0" y="0" width="${AGR.w.toFixed(1)}" height="${AGR.h.toFixed(1)}" preserveAspectRatio="none" clip-path="url(#chClip)" pointer-events="none"/>`;
   if(CH){chImg=`<clipPath id="chClip">${MAP.feats.map(f=>`<path d="${f.d}"/>`).join('')}</clipPath><image href="${CH.url}" x="0" y="0" width="${CH.w.toFixed(1)}" height="${CH.h.toFixed(1)}" preserveAspectRatio="none" clip-path="url(#chClip)" style="image-rendering:auto" pointer-events="none"/>`;
-    if(CHPTS){const z=(zm?12:10)*zf,bg='#fff';chPts=CH.pts.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(z*.38).toFixed(2)}" fill="#0B3D6E" stroke="${bg}" stroke-width="${(z*.14).toFixed(2)}" pointer-events="none"/><text x="${p.x.toFixed(1)}" y="${(p.y-z*.75).toFixed(1)}" font-size="${z.toFixed(1)}" text-anchor="middle" fill="#0B2530" paint-order="stroke" stroke="${bg}" stroke-width="${(z*.28).toFixed(2)}" font-weight="700" pointer-events="none">${nf0.format(p.v)}</text><text x="${p.x.toFixed(1)}" y="${(p.y+z*1.25).toFixed(1)}" font-size="${(z*.75).toFixed(1)}" text-anchor="middle" fill="#0B2530" paint-order="stroke" stroke="${bg}" stroke-width="${(z*.24).toFixed(2)}" font-weight="500" pointer-events="none">${esc(p.id)}</text>`).join('');}}
+    if(CHPTS){const z=(zm?12:10)*zf,bg='#fff';chPts=CH.pts.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(z*.38).toFixed(2)}" fill="#0B3D6E" stroke="${bg}" stroke-width="${(z*.14).toFixed(2)}" pointer-events="none"/><text x="${p.x.toFixed(1)}" y="${(p.y-z*.6).toFixed(1)}" font-size="${(z*1.6).toFixed(1)}" text-anchor="middle" fill="#0B2530" paint-order="stroke" stroke="${bg}" stroke-width="${(z*.4).toFixed(2)}" font-weight="700" pointer-events="none">${nf0.format(p.v)}</text><text x="${p.x.toFixed(1)}" y="${(p.y+z*1.25).toFixed(1)}" font-size="${(z*.75).toFixed(1)}" text-anchor="middle" fill="#0B2530" paint-order="stroke" stroke="${bg}" stroke-width="${(z*.24).toFixed(2)}" font-weight="500" pointer-events="none">${esc(p.id)}</text>`).join('');}}
   host.innerHTML=`<defs><pattern id="repPat" patternUnits="userSpaceOnUse" width="${(7*zf).toFixed(3)}" height="${(7*zf).toFixed(3)}" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${(7*zf).toFixed(3)}" stroke="#8A2D07" stroke-width="${(1.6*zf).toFixed(3)}" stroke-opacity=".85"/></pattern><pattern id="pastoPat" patternUnits="userSpaceOnUse" width="${(6*zf).toFixed(3)}" height="${(6*zf).toFixed(3)}" patternTransform="rotate(45)"><rect width="100%" height="100%" fill="${PASTO_COR}" fill-opacity=".28"/><line x1="0" y1="0" x2="0" y2="${(6*zf).toFixed(3)}" stroke="${PASTO_COR}" stroke-width="${(2.2*zf).toFixed(3)}"/></pattern></defs>${chImg}<g>${paths}</g><g>${kp}</g><g>${rp}</g><g>${ko}</g><g>${labels.filter(l=>l.ok).map(l=>l.s).join('')}</g><g>${kl}</g><g>${chPts}</g>`;
   if(mapMode==='agua'&&AG&&AG.start){const pl=[...AG.m.values()].filter(x=>x.ini&&x.ini<=tDate),md=pl.length?pl.reduce((s,x)=>s+x.pct,0)/pl.length:null,ch=M.rain.get(tDate)||0;
     $('#tSum').innerHTML=`Em <b>${fmtDY(tDate)}</b>: ${md!=null?`água média dos plantados <b>${nf0.format(md*100)}%</b>`:'nenhum talhão plantado ainda'}; chuva média do dia <b>${nf0.format(ch)} mm</b>.`;}
@@ -2593,7 +2593,7 @@ class CanvasDoc{constructor(W,H,k){this.W=W;this.H=H;this.k=k;this.ops=[];this.s
   addImage(src,t,x,y,w,h){const k=this.k;this.ops.push(async c=>{const im=new Image();im.src=src;await im.decode();c.drawImage(im,x*k,y*k,w*k,h*k);});return this;}
   async toBlob(){const cv=document.createElement('canvas');cv.width=Math.round(this.W*this.k);cv.height=Math.round(this.H*this.k);const c=cv.getContext('2d');
     c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);for(const f of this.ops){c.save();await f(c);c.restore();}
-    return await new Promise(r=>cv.toBlob(r,'image/png'));}}
+    return await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));}}
 async function exportMapPdf(img){
   if(!img&&(!window.jspdf||!window.jspdf.jsPDF)){toast('O gerador de PDF não carregou. Verifique a internet e recarregue a página.');return;}
   if(!MAP){toast('O mapa ainda não carregou.');return;}
@@ -2650,9 +2650,9 @@ async function exportMapPdf(img){
     const d=new Date(),stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     ov.hidden=true;
     const fname=`Mapa_${{colh:'colhido',prod:'produtividade',dif:'real_x_estimado',var:'variedades',prog:'plantado',jan:'janela',tempo:'linha_do_tempo',agua:'agua_no_solo',chuva:'chuva'+(lote?'_'+{dia:'dias',sem:'semanas',mes:'meses',safra:'safra'}[CHVIEW]:CHSEL&&CHSEL.a?'_'+(CHSEL.a===CHSEL.b?CHSEL.a:CHSEL.a+'_a_'+CHSEL.b):'')}[mapMode]||'variedades'}_${tName?tName.replace(/[^\w\-]+/g,'_')+'_':''}${stamp}.pdf`;
-    if(img){const blob=await doc.toBlob(),fn=fname.replace(/\.pdf$/,'.png');
-      try{const f=new File([blob],fn,{type:'image/png'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return;}}catch(e){if(e&&e.name==='AbortError')return;}
-      await saveFile(fn,blob,'image/png');return;}
+    if(img){const blob=await doc.toBlob(),fn=fname.replace(/\.pdf$/,'.jpg');
+      try{const f=new File([blob],fn,{type:'image/jpeg'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+      await saveFile(fn,blob,'image/jpeg');return;}
     await saveFile(fname,doc.output('blob'),'application/pdf');
   }catch(err){console.error(err);toast('Não foi possível gerar '+(img?'a imagem':'o PDF')+' do mapa: '+(err&&err.message||err));}
   finally{ov.hidden=true;CHSEL=chSel0;if(prevTheme)document.documentElement.dataset.theme=prevTheme;else delete document.documentElement.dataset.theme;mapMode=prevMode;KMLON=prevK;renderMapa();}
